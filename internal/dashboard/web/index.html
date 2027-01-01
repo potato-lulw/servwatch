@@ -3,40 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f12" media="(prefers-color-scheme: dark)">
   <title>servwatch</title>
+  <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div>
-      <h1 id="headline">Checking your servers…</h1>
-      <p id="checked" class="muted"></p>
+  <aside>
+    <div class="brand"><img src="icon.svg" alt=""> servwatch</div>
+    <nav id="server-list" aria-label="Servers"></nav>
+    <button id="add-server" class="add">+ Add server</button>
+    <div class="check">
+      <span id="checked"></span>
+      <button id="check-now" class="quiet">Check now</button>
     </div>
-    <div class="actions">
-      <button id="check-now">Check now</button>
-      <button id="add-server" class="primary">Add server</button>
-    </div>
-  </header>
+  </aside>
 
-  <main id="servers"></main>
+  <main id="server-page"></main>
 
   <dialog id="add-dialog">
     <form id="add-form">
       <h2>Add a server</h2>
+      <p class="muted">Pick one from your SSH config, or type an address.</p>
+      <div id="suggested-hosts" class="chips"></div>
       <label>SSH host
-        <input name="host" list="ssh-hosts" placeholder="my-server or user@10.0.0.5" required autocomplete="off">
+        <input name="host" placeholder="my-server or user@10.0.0.5" required autocomplete="off" spellcheck="false">
       </label>
-      <datalist id="ssh-hosts"></datalist>
-      <label>Name to show
-        <input name="name" placeholder="Same as the host" autocomplete="off">
+      <label>Name <span class="muted">(optional)</span>
+        <input name="name" placeholder="Same as the host" autocomplete="off" spellcheck="false">
       </label>
-      <p class="muted">The server needs the servwatch package installed and set up.</p>
-      <p id="add-error" class="error"></p>
-      <div class="actions">
-        <button type="button" id="cancel-add">Cancel</button>
-        <button class="primary">Add</button>
+      <p id="add-error" class="form-error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="close">Cancel</button>
+        <button class="primary">Add server</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="remove-dialog">
+    <h2>Stop watching <span id="remove-name"></span>?</h2>
+    <p class="muted">It only disappears from this list. Nothing changes on the server.</p>
+    <div class="buttons">
+      <button class="close">Cancel</button>
+      <button id="confirm-remove" class="danger">Stop watching</button>
+    </div>
   </dialog>
 
   <script src="app.js"></script>

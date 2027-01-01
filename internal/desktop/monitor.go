@@ -5,7 +5,19 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"servwatch/internal/report"
 )
+
+// historyLength keeps about an hour, with one check a minute.
+const historyLength = 60
+
+// Sample is one point in the charts.
+type Sample struct {
+	At     time.Time `json:"at"`
+	CPU    float64   `json:"cpu"`
+	Memory float64   `json:"memory"`
+}
 
 // Monitor keeps the list of servers and checks them again and again.
 type Monitor struct {
@@ -15,8 +27,10 @@ type Monitor struct {
 	// lock guards the fields below, because the window and the menu use them too.
 	lock      sync.Mutex
 	settings  Settings
-	statuses  map[string]Status // by server name, only for servers checked at least once
+	statuses  map[string]Status   // by server name, only for servers checked at least once
+	history   map[string][]Sample // by server name, oldest first
 	checkedAt time.Time
+	checking  bool
 }
 
 func NewMonitor(settingsPath string) (*Monitor, error) {
@@ -30,6 +44,7 @@ func NewMonitor(settingsPath string) (*Monitor, error) {
 		checkNow:     make(chan struct{}, 1),
 		settings:     settings,
 		statuses:     map[string]Status{},
+		history:      map[string][]Sample{},
 	}, nil
 }
 
@@ -54,14 +69,15 @@ func (monitor *Monitor) Watch(changed func(string), updated func()) {
 func (monitor *Monitor) check() []string {
 	monitor.lock.Lock()
 	servers := slices.Clone(monitor.settings.Servers)
+	monitor.checking = true
 	monitor.lock.Unlock()
 
 	latest := make([]Status, len(servers))
 	var waiting sync.WaitGroup
 	for index, server := range servers {
 		waiting.Go(func() {
-			report, err := Fetch(server)
-			latest[index] = Status{Server: server, Report: report, Err: err}
+			fetched, err := Fetch(server)
+			latest[index] = Status{Server: server, Report: fetched, Err: err}
 		})
 	}
 	waiting.Wait()
@@ -82,11 +98,41 @@ func (monitor *Monitor) check() []string {
 			changes = append(changes, Changes(before, now)...)
 		}
 
-		remembered := Remember(before, now)
-		monitor.statuses[name] = remembered
+		monitor.statuses[name] = Remember(before, now)
+		if now.Err == nil {
+			monitor.addToHistory(name, now.Report)
+		}
 	}
 	monitor.checkedAt = time.Now()
+	monitor.checking = false
 	return changes
+}
+
+func (monitor *Monitor) addToHistory(name string, latest report.Report) {
+	samples := monitor.history[name]
+
+	// Checking twice within a minute can return the same report.
+	isSameReport := len(samples) > 0 && samples[len(samples)-1].At.Equal(latest.CollectedAt)
+	if isSameReport {
+		return
+	}
+
+	samples = append(samples, Sample{
+		At:     latest.CollectedAt,
+		CPU:    latest.Health.CPUPercent,
+		Memory: latest.Health.MemoryPercent,
+	})
+	if len(samples) > historyLength {
+		samples = samples[len(samples)-historyLength:]
+	}
+	monitor.history[name] = samples
+}
+
+// History returns the recent samples of one server, oldest first.
+func (monitor *Monitor) History(name string) []Sample {
+	monitor.lock.Lock()
+	defer monitor.lock.Unlock()
+	return slices.Clone(monitor.history[name])
 }
 
 // Statuses lists every server in the order they were added.
@@ -106,10 +152,11 @@ func (monitor *Monitor) Statuses() []Status {
 	return statuses
 }
 
-func (monitor *Monitor) CheckedAt() time.Time {
+// Progress says when the last check ended, and if one is running now.
+func (monitor *Monitor) Progress() (checkedAt time.Time, checking bool) {
 	monitor.lock.Lock()
 	defer monitor.lock.Unlock()
-	return monitor.checkedAt
+	return monitor.checkedAt, monitor.checking
 }
 
 // CheckNow asks for a check without waiting. Asking twice does only one.
@@ -160,6 +207,7 @@ func (monitor *Monitor) Remove(name string) error {
 
 	monitor.settings = settings
 	delete(monitor.statuses, name)
+	delete(monitor.history, name)
 	monitor.CheckNow()
 	return nil
 }

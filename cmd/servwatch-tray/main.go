@@ -17,13 +17,6 @@ import (
 // fixed number of them and the unused ones are hidden.
 const serverLines = 20
 
-var dots = map[desktop.Color]string{
-	desktop.Gray:   "⚪",
-	desktop.Green:  "🟢",
-	desktop.Yellow: "🟡",
-	desktop.Red:    "🔴",
-}
-
 func main() {
 	systray.Run(start, func() {})
 }
@@ -52,6 +45,11 @@ func start() {
 	systray.AddSeparator()
 	checkNow := systray.AddMenuItem("Check now", "")
 	quit := systray.AddMenuItem("Quit", "")
+
+	// An empty icon on the other lines makes all the text start at the same place.
+	for _, item := range []*systray.MenuItem{openWindow, checkNow, quit} {
+		setIcon(item, desktop.NoColor)
+	}
 
 	go openOnClick(openWindow, window)
 	go func() {
@@ -107,7 +105,8 @@ func showStatuses(lines []*systray.MenuItem, statuses []desktop.Status) {
 	for index, line := range lines {
 		if index < len(statuses) {
 			status := statuses[index]
-			line.SetTitle(dots[status.Color()] + " " + status.Summary())
+			line.SetTitle(status.Summary())
+			setIcon(line, status.Color())
 			line.Show()
 		} else {
 			line.Hide()
@@ -123,6 +122,15 @@ func showColor(shade desktop.Color) {
 		return
 	}
 	systray.SetIcon(icon)
+}
+
+func setIcon(item *systray.MenuItem, shade desktop.Color) {
+	icon, err := desktop.Icon(shade)
+	if err != nil {
+		log.Println("could not draw the icon:", err)
+		return
+	}
+	item.SetIcon(icon)
 }
 
 func notify(message string) {

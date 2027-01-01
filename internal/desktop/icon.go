@@ -10,6 +10,9 @@ import (
 
 const iconSize = 64
 
+// NoColor draws nothing, which leaves an empty space.
+const NoColor Color = -1
+
 var fillColors = map[Color]color.NRGBA{
 	Gray:   {R: 150, G: 150, B: 150, A: 255},
 	Green:  {R: 46, G: 194, B: 126, A: 255},
@@ -30,7 +33,9 @@ func Icon(shade Color) ([]byte, error) {
 			coverage := min(max(radius-distance+0.5, 0), 1)
 
 			pixel := fillColors[shade]
-			pixel.A = uint8(coverage * 255)
+			if shade != NoColor {
+				pixel.A = uint8(coverage * 255)
+			}
 			picture.SetNRGBA(x, y, pixel)
 		}
 	}

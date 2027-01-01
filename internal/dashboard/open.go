@@ -14,7 +14,7 @@ func (dashboard *Dashboard) Open() error {
 		if err != nil {
 			continue
 		}
-		return start(path, "--app="+dashboard.privateAddress())
+		return start(path, "--app="+dashboard.privateAddress(), "--window-size=1080,760")
 	}
 	return start("xdg-open", dashboard.URL())
 }

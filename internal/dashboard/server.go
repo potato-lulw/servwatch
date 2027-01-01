@@ -22,7 +22,11 @@ import (
 //go:embed web
 var webFiles embed.FS
 
-const tokenHeader = "X-Servwatch-Token"
+const (
+	tokenHeader = "X-Servwatch-Token"
+	// notInstalled is what the server's shell answers when there is no servwatch.
+	notInstalled = "command not found"
+)
 
 type Dashboard struct {
 	monitor *desktop.Monitor
@@ -89,15 +93,19 @@ func (dashboard *Dashboard) withToken(next http.HandlerFunc) http.HandlerFunc {
 type state struct {
 	Servers        []serverState `json:"servers"`
 	CheckedAt      *time.Time    `json:"checked_at"`
+	Checking       bool          `json:"checking"`
 	SuggestedHosts []string      `json:"suggested_hosts"`
 }
 
 type serverState struct {
-	Name   string         `json:"name"`
-	Host   string         `json:"host"`
-	Level  string         `json:"level"` // checking, ok, warning or critical
-	Error  string         `json:"error,omitempty"`
-	Report *report.Report `json:"report,omitempty"`
+	Name  string `json:"name"`
+	Host  string `json:"host"`
+	Level string `json:"level"` // checking, ok, warning or critical
+	Error string `json:"error,omitempty"`
+	// NeedsInstall is true when we can log in, but servwatch is not on the server.
+	NeedsInstall bool             `json:"needs_install"`
+	Report       *report.Report   `json:"report,omitempty"`
+	History      []desktop.Sample `json:"history"`
 }
 
 var levels = map[desktop.Color]string{
@@ -113,12 +121,14 @@ func (dashboard *Dashboard) showState(response http.ResponseWriter, request *htt
 
 	for _, status := range dashboard.monitor.Statuses() {
 		server := serverState{
-			Name:  status.Server.Name,
-			Host:  status.Server.Host,
-			Level: levels[status.Color()],
+			Name:    status.Server.Name,
+			Host:    status.Server.Host,
+			Level:   levels[status.Color()],
+			History: dashboard.monitor.History(status.Server.Name),
 		}
 		if status.Err != nil {
 			server.Error = explain(status.Err.Error())
+			server.NeedsInstall = strings.Contains(status.Err.Error(), notInstalled)
 		} else if !status.Report.CollectedAt.IsZero() {
 			server.Report = &status.Report
 		}
@@ -126,7 +136,9 @@ func (dashboard *Dashboard) showState(response http.ResponseWriter, request *htt
 		addedHosts = append(addedHosts, status.Server.Host)
 	}
 
-	if checkedAt := dashboard.monitor.CheckedAt(); !checkedAt.IsZero() {
+	checkedAt, checking := dashboard.monitor.Progress()
+	current.Checking = checking
+	if !checkedAt.IsZero() {
 		current.CheckedAt = &checkedAt
 	}
 	current.SuggestedHosts = sshHosts(addedHosts)
@@ -138,7 +150,7 @@ func (dashboard *Dashboard) showState(response http.ResponseWriter, request *htt
 // explain turns the most common ssh failures into a next step.
 func explain(message string) string {
 	switch {
-	case strings.Contains(message, "command not found"):
+	case strings.Contains(message, notInstalled):
 		return "servwatch is not installed on this server."
 	case strings.Contains(message, "Permission denied"):
 		return "SSH refused the login. This needs a key, not a password."
