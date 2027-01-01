@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"servwatch/internal/desktop"
@@ -29,6 +30,9 @@ type Dashboard struct {
 	monitor *desktop.Monitor
 	address string
 	token   string
+
+	opening  sync.Mutex // one click is handled at a time
+	openedAt time.Time
 }
 
 // Start begins serving on a free port that only this computer can reach.

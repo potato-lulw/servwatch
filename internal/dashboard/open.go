@@ -6,10 +6,22 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 )
+
+const doubleClick = 2 * time.Second
 
 // Open shows the dashboard. Chrome can show it like an app, without tabs or an address bar.
 func (dashboard *Dashboard) Open(serverName string) error {
+	dashboard.opening.Lock()
+	defer dashboard.opening.Unlock()
+
+	// The second click of a double click would close the window that is just starting.
+	if time.Since(dashboard.openedAt) < doubleClick {
+		return nil
+	}
+	dashboard.openedAt = time.Now()
+
 	address := dashboard.URL(serverName)
 
 	for _, browser := range []string{"google-chrome", "chromium", "chromium-browser", "brave-browser"} {
@@ -20,6 +32,9 @@ func (dashboard *Dashboard) Open(serverName string) error {
 
 		profile, err := profileFolder()
 		if err != nil {
+			return err
+		}
+		if err := closeOpenWindow(profile); err != nil {
 			return err
 		}
 		return start(path,
