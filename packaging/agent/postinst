@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    adduser --system --group --no-create-home --home /nonexistent --quiet servwatch
+    systemctl daemon-reload || true
+
+    if [ -f /etc/servwatch/config.json ]; then
+        systemctl try-restart servwatch || true
+    else
+        echo "servwatch is installed but not running. Start it with: sudo servwatch setup"
+    fi
+fi

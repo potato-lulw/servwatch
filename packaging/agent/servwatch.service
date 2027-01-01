@@ -1,0 +1,34 @@
+[Unit]
+Description=servwatch, reports on this server's health, ports, workers and logs
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/servwatch run
+User=servwatch
+Group=servwatch
+Restart=on-failure
+RestartSec=30
+
+# The latest report is kept in /run/servwatch. Only the servwatch group can read it.
+RuntimeDirectory=servwatch
+RuntimeDirectoryMode=0750
+
+# It cannot connect to any other machine.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+# It cannot change files, gain more permissions or look inside another program's memory.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=~ptrace process_vm_readv process_vm_writev
+
+# It stays light, even if something goes wrong.
+MemoryMax=200M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>servwatch</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="headline">Checking your servers…</h1>
+      <p id="checked" class="muted"></p>
+    </div>
+    <div class="actions">
+      <button id="check-now">Check now</button>
+      <button id="add-server" class="primary">Add server</button>
+    </div>
+  </header>
+
+  <main id="servers"></main>
+
+  <dialog id="add-dialog">
+    <form id="add-form">
+      <h2>Add a server</h2>
+      <label>SSH host
+        <input name="host" list="ssh-hosts" placeholder="my-server or user@10.0.0.5" required autocomplete="off">
+      </label>
+      <datalist id="ssh-hosts"></datalist>
+      <label>Name to show
+        <input name="name" placeholder="Same as the host" autocomplete="off">
+      </label>
+      <p class="muted">The server needs the servwatch package installed and set up.</p>
+      <p id="add-error" class="error"></p>
+      <div class="actions">
+        <button type="button" id="cancel-add">Cancel</button>
+        <button class="primary">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

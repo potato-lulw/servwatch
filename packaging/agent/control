@@ -1,0 +1,10 @@
+Package: servwatch
+Version: VERSION
+Architecture: ARCHITECTURE
+Maintainer: servwatch <servwatch@localhost>
+Depends: adduser, util-linux
+Section: admin
+Priority: optional
+Description: Read-only monitor for servers
+ Reports the last restart, open ports, delayed_job workers, failed jobs
+ and log errors. Run "sudo servwatch setup" after installing.

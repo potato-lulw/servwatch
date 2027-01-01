@@ -1,0 +1,9 @@
+Package: servwatch-tray
+Version: VERSION
+Architecture: ARCHITECTURE
+Maintainer: servwatch <servwatch@localhost>
+Depends: openssh-client, libnotify-bin, xdg-utils
+Section: admin
+Priority: optional
+Description: Top bar icon for servwatch
+ Shows the state of your servers, read over your own SSH login.

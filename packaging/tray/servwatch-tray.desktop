@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=servwatch
+Comment=The state of your servers in the top bar
+Exec=/usr/bin/servwatch-tray
+Icon=network-server
+Categories=System;Monitor;

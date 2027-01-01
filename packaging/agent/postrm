@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "purge" ]; then
+    rm -rf /etc/servwatch /etc/systemd/system/servwatch.service.d
+    deluser --system --quiet servwatch || true
+fi
+
+systemctl daemon-reload || true
