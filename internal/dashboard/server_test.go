@@ -18,7 +18,8 @@ func TestOnlyRequestsWithTheKeyAreAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	address, token, _ := strings.Cut(dashboard.URL(), "/#")
+	address, _, _ := strings.Cut(dashboard.URL(""), "/#")
+	token := dashboard.token
 
 	status := func(path, key, host string) int {
 		request, _ := http.NewRequest("GET", address+path, nil)

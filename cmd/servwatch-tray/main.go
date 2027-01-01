@@ -89,7 +89,7 @@ func showError(err error) {
 
 func openOnClick(item *systray.MenuItem, window *dashboard.Dashboard) {
 	for range item.ClickedCh {
-		if err := window.Open(); err != nil {
+		if err := window.Open(""); err != nil {
 			log.Println("could not open the dashboard:", err)
 		}
 	}
@@ -105,7 +105,7 @@ func showStatuses(lines []*systray.MenuItem, statuses []desktop.Status) {
 	for index, line := range lines {
 		if index < len(statuses) {
 			status := statuses[index]
-			line.SetTitle(status.Summary())
+			line.SetTitle(status.Server.Name + ": " + status.Short())
 			setIcon(line, status.Color())
 			line.Show()
 		} else {

@@ -1,14 +1,14 @@
 // The window has a list of servers on the left and one server's page on the right.
 // Text from servers is only ever added as text, never as HTML.
 
-const token = location.hash.slice(1);
+const [token, startName] = location.hash.slice(1).split("/");
 const installCommand = "curl -fsSL https://github.com/potato-lulw/servwatch/releases/latest/download/install.sh | sudo sh -s server";
 
 const levelLabels = { ok: "All good", warning: "Needs a look", critical: "Problem", checking: "Checking" };
 const worstFirst = ["critical", "warning", "checking", "ok"];
 
 let state = { servers: [], suggested_hosts: [] };
-let selectedName = null;
+let selectedName = decodeURIComponent(startName || "");
 let shownState = "";
 
 // ---------- Helpers ----------

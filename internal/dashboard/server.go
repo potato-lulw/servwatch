@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,11 +23,7 @@ import (
 //go:embed web
 var webFiles embed.FS
 
-const (
-	tokenHeader = "X-Servwatch-Token"
-	// notInstalled is what the server's shell answers when there is no servwatch.
-	notInstalled = "command not found"
-)
+const tokenHeader = "X-Servwatch-Token"
 
 type Dashboard struct {
 	monitor *desktop.Monitor
@@ -64,8 +61,9 @@ func Start(monitor *desktop.Monitor) (*Dashboard, error) {
 }
 
 // URL holds the key after the #, which browsers never send over the network.
-func (dashboard *Dashboard) URL() string {
-	return "http://" + dashboard.address + "/#" + dashboard.token
+// The window starts on the given server, or picks one itself if the name is empty.
+func (dashboard *Dashboard) URL(serverName string) string {
+	return "http://" + dashboard.address + "/#" + dashboard.token + "/" + url.PathEscape(serverName)
 }
 
 // onlyThisAddress stops a website from reaching us through a name that points here.
@@ -108,27 +106,20 @@ type serverState struct {
 	History      []desktop.Sample `json:"history"`
 }
 
-var levels = map[desktop.Color]string{
-	desktop.Gray:   "checking",
-	desktop.Green:  "ok",
-	desktop.Yellow: "warning",
-	desktop.Red:    "critical",
-}
-
 func (dashboard *Dashboard) showState(response http.ResponseWriter, request *http.Request) {
 	current := state{Servers: []serverState{}}
 	var addedHosts []string
 
 	for _, status := range dashboard.monitor.Statuses() {
 		server := serverState{
-			Name:    status.Server.Name,
-			Host:    status.Server.Host,
-			Level:   levels[status.Color()],
-			History: dashboard.monitor.History(status.Server.Name),
+			Name:         status.Server.Name,
+			Host:         status.Server.Host,
+			Level:        status.Color().Level(),
+			NeedsInstall: status.NeedsInstall(),
+			History:      dashboard.monitor.History(status.Server.Name),
 		}
 		if status.Err != nil {
 			server.Error = explain(status.Err.Error())
-			server.NeedsInstall = strings.Contains(status.Err.Error(), notInstalled)
 		} else if !status.Report.CollectedAt.IsZero() {
 			server.Report = &status.Report
 		}
@@ -150,8 +141,6 @@ func (dashboard *Dashboard) showState(response http.ResponseWriter, request *htt
 // explain turns the most common ssh failures into a next step.
 func explain(message string) string {
 	switch {
-	case strings.Contains(message, notInstalled):
-		return "servwatch is not installed on this server."
 	case strings.Contains(message, "Permission denied"):
 		return "SSH refused the login. This needs a key, not a password."
 	case strings.Contains(message, "Host key verification failed"):

@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"servwatch/internal/report"
@@ -30,6 +31,19 @@ const (
 	Yellow
 	Red
 )
+
+// Level is the name the window and the top bar panel use for a color.
+func (color Color) Level() string {
+	switch color {
+	case Green:
+		return "ok"
+	case Yellow:
+		return "warning"
+	case Red:
+		return "critical"
+	}
+	return "checking"
+}
 
 // Color is red when something is down or a server can't be reached.
 func (status Status) Color() Color {
@@ -60,24 +74,34 @@ func WorstColor(statuses []Status) Color {
 	return worst
 }
 
-// Summary is the one line shown for a server in the menu.
-func (status Status) Summary() string {
-	if status.Err != nil {
-		return fmt.Sprintf("%s: %s", status.Server.Name, status.Server.failure())
-	}
+// notInstalled is what the server's shell answers when there is no servwatch.
+const notInstalled = "command not found"
 
+// NeedsInstall is true when we can log in, but servwatch is not on the server.
+func (status Status) NeedsInstall() bool {
+	return status.Err != nil && strings.Contains(status.Err.Error(), notInstalled)
+}
+
+// Short says how the server is doing in a few words.
+func (status Status) Short() string {
+	if status.NeedsInstall() {
+		return "not installed yet"
+	}
+	if status.Err != nil {
+		return status.Server.failure()
+	}
 	if status.Report.CollectedAt.IsZero() {
-		return status.Server.Name + ": checking…"
+		return "checking…"
 	}
 
 	problems := status.Report.Problems
 	switch len(problems) {
 	case 0:
-		return status.Server.Name + ": all good"
+		return "all good"
 	case 1:
-		return fmt.Sprintf("%s: %s", status.Server.Name, problems[0].Message)
+		return problems[0].Message
 	}
-	return fmt.Sprintf("%s: %d problems", status.Server.Name, len(problems))
+	return fmt.Sprintf("%d problems", len(problems))
 }
 
 // restartGap is larger than the small differences between two readings of the boot time.
